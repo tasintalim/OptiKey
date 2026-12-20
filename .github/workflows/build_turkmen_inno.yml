@@ -83,7 +83,7 @@ jobs:
           python -m pip install --quiet transformers onnx onnxruntime numpy pyinstaller
           python tools\tts\export_onnx.py voice_build\model
           if ($LASTEXITCODE -ne 0) { throw "ONNX export failed" }
-          python -m PyInstaller --noconfirm --onedir --console --name turkmen-voice-server --paths tools\tts --collect-all onnxruntime --distpath voice_build\dist --workpath voice_build\work --specpath voice_build tools\tts\turkmen_tts_server.py
+          python -m PyInstaller --noconfirm --onedir --console --name turkmen-voice-server --paths tools\tts --collect-binaries onnxruntime --exclude-module torch --exclude-module transformers --exclude-module onnx --exclude-module tensorboard --exclude-module scipy --exclude-module sympy --exclude-module pandas --exclude-module matplotlib --distpath voice_build\dist --workpath voice_build\work --specpath voice_build tools\tts\turkmen_tts_server.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
           $dst = 'voice_build\TurkmenVoice'
           Copy-Item -Recurse voice_build\dist\turkmen-voice-server $dst
@@ -91,7 +91,9 @@ jobs:
           New-Item -ItemType Directory "$dst\bin" | Out-Null
           Copy-Item tools\tts\marytts-server.bat "$dst\bin\marytts-server.bat"
           Copy-Item tools\tts\VOICE-LICENSE.txt "$dst\VOICE-LICENSE.txt"
-          "{0:N0} MB" -f ((Get-ChildItem -Recurse $dst | Measure-Object Length -Sum).Sum / 1MB)
+          $mb = (Get-ChildItem -Recurse $dst | Measure-Object Length -Sum).Sum / 1MB
+          "Turkmen voice folder: {0:N0} MB" -f $mb
+          if ($mb -gt 400) { throw "Voice folder is too big ($mb MB): check PyInstaller excludes" }
 
       - name: Test the Turkmen voice server
         shell: pwsh
