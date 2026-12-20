@@ -1,0 +1,34 @@
+name: Turkmen TTS samples
+
+on:
+  push:
+    branches: [ tts-experiments ]
+  workflow_dispatch:
+
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet transformers scipy numpy
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+      - name: MMS-TTS Turkmen
+        run: python tools/tts/mms_samples.py tools/tts/sentences.txt out
+      - name: eSpeak NG Turkmen (for comparison)
+        run: |
+          espeak-ng --voices=tk
+          espeak-ng -v tk -f tools/tts/sentences.txt -w out/espeak_turkmen_sample.wav
+      - name: Convert to MP3 too
+        run: |
+          for f in out/mms_turkmen_sample.wav out/espeak_turkmen_sample.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 96k "${f%.wav}.mp3"; done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: turkmen-tts-samples
+          path: out/
