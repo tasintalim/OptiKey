@@ -1,0 +1,74 @@
+name: OptiKey Turkmen - build Inno Setup installers
+
+# Builds OptiKey (Chat, Pro, Mouse, Symbol) on a Windows runner and packs each
+# into an Inno Setup installer. Results are uploaded as an artifact and
+# published as the "turkmen-latest" pre-release of this repository.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ turkmen-language ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: NuGet restore
+        shell: pwsh
+        run: nuget restore .\OptiKeyDeployment.sln -NonInteractive
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build applications
+        run: msbuild OptiKeyDeployment.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x64
+
+      - name: Check Turkmen files are in the output
+        shell: pwsh
+        run: |
+          foreach ($v in 'Chat','Pro','Mouse','Symbol') {
+            $dir = "src/JuliusSweetland.OptiKey.$v/bin/x64/Release"
+            foreach ($f in "Optikey$v.exe", 'Dictionaries/TurkmenTurkmenistan.dic', 'tk-TM/OptiKey.resources.dll') {
+              if (-not (Test-Path (Join-Path $dir $f))) { throw "Missing $dir/$f" }
+            }
+            Write-Host "[OK] $v"
+          }
+
+      - name: Install Inno Setup if needed
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+
+      - name: Build installers
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          foreach ($v in 'Chat','Pro','Mouse','Symbol') {
+            & $iscc "/DVariant=$v" installer\inno\OptiKeyTurkmen.iss
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed for $v" }
+          }
+          Get-ChildItem installer\SetupFiles\*Turkmen-Setup.exe | ForEach-Object { Write-Host ("{0}  {1:N0} KB" -f $_.Name, ($_.Length/1KB)) }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OptiKey-Turkmen-Setup
+          path: installer/SetupFiles/*Turkmen-Setup.exe
+
+      - name: Publish pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: turkmen-latest
+          name: OptiKey Turkmen (test build)
+          prerelease: true
+          files: installer/SetupFiles/*Turkmen-Setup.exe
+          body: |
+            Test build of OptiKey with Turkmen language (keyboard, UI, word list).
+            Not an official OptiKey release. Unsigned: Windows SmartScreen may warn on first run.
