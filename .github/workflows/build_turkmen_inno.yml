@@ -64,7 +64,7 @@ jobs:
         run: |
           foreach ($v in 'Chat','Pro','Mouse','Symbol') {
             $dir = "src/JuliusSweetland.OptiKey.$v/bin/x64/Release"
-            foreach ($f in "Optikey$v.exe", 'Dictionaries/TurkmenTurkmenistan.dic', 'tk-TM/OptiKey.resources.dll') {
+            foreach ($f in "Optikey$v.exe", 'Dictionaries/TurkmenTurkmenistan.dic', 'tk-TM/OptiKey.resources.dll', 'Resources/EyeGestures/EyeGestures.xml', 'log4net.config') {
               if (-not (Test-Path (Join-Path $dir $f))) { throw "Missing $dir/$f" }
             }
             Write-Host "[OK] $v"

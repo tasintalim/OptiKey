@@ -43,7 +43,15 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.xml,*.vshost.*"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Everything from the build output, as the official installer does. Do not exclude *.xml:
+; OptiKey needs Resources\EyeGestures\*.xml and Resources\Keyboards\*.xml at startup.
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.vshost.*"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; An earlier test build shipped without the XML resources, so OptiKey created an empty
+; EyeGestures folder in AppData and then crashed on every start. Remove it if it is empty,
+; so OptiKey copies the bundled files again on the next start.
+Type: dirifempty; Name: "{userappdata}\OptiKey\OptiKey\EyeGestures"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#ExeName}"
