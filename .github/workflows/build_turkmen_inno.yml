@@ -105,6 +105,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: turkmen-latest
+          target_commitish: ${{ github.sha }}
           name: OptiKey Turkmen (test build)
           prerelease: true
           files: installer/SetupFiles/*Turkmen-Setup.exe
