@@ -1,0 +1,13 @@
+Turkmen voice for OptiKey
+=========================
+
+The speech model in the "model" folder is Meta's MMS-TTS Turkmen model
+(facebook/mms-tts-tuk-script_latin, https://huggingface.co/facebook/mms-tts-tuk-script_latin),
+converted to ONNX. It is licensed under Creative Commons Attribution-NonCommercial 4.0
+(CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/).
+You may use and share it for non-commercial purposes, with attribution. Do not sell it.
+
+Pratap, V. et al. "Scaling Speech Technology to 1,000+ Languages", 2023.
+
+The server program (turkmen-voice-server.exe) is part of this OptiKey build (GPL-3.0) and
+uses ONNX Runtime (MIT) and NumPy (BSD).

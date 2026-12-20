@@ -70,6 +70,47 @@ jobs:
             Write-Host "[OK] $v"
           }
 
+      # ---------- Turkmen voice (Meta MMS-TTS, CC-BY-NC 4.0) ----------
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build the Turkmen voice server
+        shell: pwsh
+        run: |
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet transformers onnx onnxruntime numpy pyinstaller
+          python tools\tts\export_onnx.py voice_build\model
+          if ($LASTEXITCODE -ne 0) { throw "ONNX export failed" }
+          python -m PyInstaller --noconfirm --onedir --console --name turkmen-voice-server --paths tools\tts --collect-all onnxruntime --distpath voice_build\dist --workpath voice_build\work --specpath voice_build tools\tts\turkmen_tts_server.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+          $dst = 'voice_build\TurkmenVoice'
+          Copy-Item -Recurse voice_build\dist\turkmen-voice-server $dst
+          Copy-Item -Recurse voice_build\model "$dst\model"
+          New-Item -ItemType Directory "$dst\bin" | Out-Null
+          Copy-Item tools\tts\marytts-server.bat "$dst\bin\marytts-server.bat"
+          Copy-Item tools\tts\VOICE-LICENSE.txt "$dst\VOICE-LICENSE.txt"
+          "{0:N0} MB" -f ((Get-ChildItem -Recurse $dst | Measure-Object Length -Sum).Sum / 1MB)
+
+      - name: Test the Turkmen voice server
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath voice_build\TurkmenVoice\turkmen-voice-server.exe -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i = 0; $i -lt 40 -and -not $ok; $i++) {
+            Start-Sleep 2
+            try { $v = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:59125/voices; $ok = $true } catch {}
+          }
+          if (-not $ok) { throw "Voice server did not start" }
+          Write-Host "Voices: $($v.Content)"
+          $text = [uri]::EscapeDataString('Salam! Men suw içmek isleýärin.')
+          Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:59125/process?INPUT_TYPE=TEXT&AUDIO=WAVE_FILE&LOCALE=tk_TM&VOICE=mms-tuk&INPUT_TEXT=$text&OUTPUT_TYPE=AUDIO&effect_Rate_selected=on&effect_Rate_parameters=durScale:1.5;" -OutFile voice_test.wav
+          $size = (Get-Item voice_test.wav).Length
+          Write-Host "voice_test.wav: $size bytes"
+          Stop-Process -Id $p.Id -Force
+          if ($size -lt 20000) { throw "Voice output too small" }
+
       - name: Install Inno Setup if needed
         shell: pwsh
         run: |
@@ -112,5 +153,7 @@ jobs:
           body: |
             Test build of OptiKey with Turkmen language (keyboard, UI, word list).
             Not an official OptiKey release. Unsigned: Windows SmartScreen may warn on first run.
+            Includes an optional offline Turkmen voice: Meta MMS-TTS (facebook/mms-tts-tuk-script_latin),
+            licensed CC BY-NC 4.0 (non-commercial use only).
             uiAccess is turned off in these builds (needed for unsigned apps), so the keyboard
             cannot type into or stay above windows that run as administrator.
