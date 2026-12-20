@@ -1,7 +1,7 @@
 # Local Turkmen voice for OptiKey. Speaks the small part of the MaryTTS HTTP API that
 # OptiKey uses (GET /voices, GET /process), on 127.0.0.1:59125, so OptiKey's existing
 # MaryTTS option can use it without code changes.
-import io, os, sys, wave, threading, urllib.parse, numpy as np
+import io, os, sys, time, wave, threading, urllib.parse, numpy as np
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from turkmen_tts import TurkmenTTS
 
@@ -56,7 +56,7 @@ if __name__ == "__main__":
         srv = ThreadingHTTPServer(("127.0.0.1", 59125), Handler)
     except OSError:
         print("Port 59125 is busy: another voice server is already running.")
-        input() if sys.stdin and sys.stdin.isatty() else None
+        time.sleep(3)
         sys.exit(0)
     print("Turkmen voice for OptiKey is running on http://127.0.0.1:59125 (close this window to stop)")
     srv.serve_forever()
