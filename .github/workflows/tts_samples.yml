@@ -27,6 +27,9 @@ jobs:
         run: |
           espeak-ng --voices=tk
           espeak-ng -v tk -f tools/tts/sentences.txt -w out/espeak_turkmen_sample.wav
+          i=0; while IFS= read -r line; do [ -z "$line" ] && continue; i=$((i+1)); espeak-ng -v tk -w "out/espeak_$(printf %02d $i).wav" "$line"; done < tools/tts/sentences.txt
+      - name: Round-trip check with MMS speech recognition
+        run: python tools/tts/asr_check.py tools/tts/sentences.txt out | tee out/asr_check.txt
       - name: Convert to MP3 too
         run: |
           for f in out/mms_turkmen_sample.wav out/espeak_turkmen_sample.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 96k "${f%.wav}.mp3"; done
@@ -38,7 +41,7 @@ jobs:
       - name: Commit the MP3 samples to this branch
         run: |
           mkdir -p tools/tts/samples
-          cp out/*.mp3 tools/tts/samples/
+          cp out/*.mp3 out/asr_check.txt tools/tts/samples/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add tools/tts/samples
