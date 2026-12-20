@@ -23,7 +23,8 @@ def cer(r, h):
             p, d[j] = d[j], min(d[j]+1, d[j-1]+1, p + (rc != hc))
     return d[len(h)] / max(1, len(r))
 sents = [l.strip() for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
-for name, files in (("MMS-TTS", sorted(glob.glob(sys.argv[2] + "/mms_0*.wav"))), ("eSpeak NG", sorted(glob.glob(sys.argv[2] + "/espeak_0*.wav")))):
+for name, files in (("MMS-TTS", sorted(glob.glob(sys.argv[2] + "/mms_0*.wav"))), ("eSpeak NG", sorted(glob.glob(sys.argv[2] + "/espeak_0*.wav"))), ("ONNX server", sorted(glob.glob(sys.argv[2] + "/onnx_0*.wav")))):
+    if not files: continue
     tot = 0
     for ref, f in zip(sents, files):
         hyp = asr(load(f)); c = cer(norm(ref), norm(hyp)); tot += c

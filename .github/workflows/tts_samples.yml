@@ -19,7 +19,7 @@ jobs:
       - name: Install
         run: |
           pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet transformers scipy numpy
+          pip install --quiet transformers scipy numpy onnx onnxruntime
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
       - name: MMS-TTS Turkmen
         run: python tools/tts/mms_samples.py tools/tts/sentences.txt out
@@ -28,11 +28,21 @@ jobs:
           espeak-ng --voices=tk
           espeak-ng -v tk -f tools/tts/sentences.txt -w out/espeak_turkmen_sample.wav
           i=0; while IFS= read -r line; do [ -z "$line" ] && continue; i=$((i+1)); espeak-ng -v tk -w "out/espeak_$(printf %02d $i).wav" "$line"; done < tools/tts/sentences.txt
-      - name: Round-trip check with MMS speech recognition
-        run: python tools/tts/asr_check.py tools/tts/sentences.txt out | tee out/asr_check.txt
+      - name: Export ONNX and test the MaryTTS-compatible server
+        run: |
+          python tools/tts/export_onnx.py tools/tts/model
+          cd tools/tts && (python turkmen_tts_server.py &) ; sleep 15
+          curl -sf http://127.0.0.1:59125/voices
+          i=0; while IFS= read -r line; do [ -z "$line" ] && continue; i=$((i+1));
+            curl -sf -G "http://127.0.0.1:59125/process" --data-urlencode "INPUT_TEXT=$line" --data-urlencode "effect_Rate_parameters=durScale:1.5;" -o "../../out/onnx_$(printf %02d $i).wav"; done < sentences.txt
+          curl -sf "http://127.0.0.1:59125/process?INPUT_TYPE=TEXT&LOCALE=tk_TM&VOICE=mms-tuk&INPUT_TEXT=Men%2025%20ýaşymda.%20Salam!&OUTPUT_TYPE=AUDIO" -o ../../out/onnx_numbers.wav
+          ls -la ../../out/onnx_* model
+      - name: Round-trip check of the ONNX server output
+        run: |
+          python tools/tts/asr_check.py tools/tts/sentences.txt out | tee out/asr_check.txt
       - name: Convert to MP3 too
         run: |
-          for f in out/mms_turkmen_sample.wav out/espeak_turkmen_sample.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 96k "${f%.wav}.mp3"; done
+          for f in out/mms_turkmen_sample.wav out/espeak_turkmen_sample.wav out/onnx_numbers.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 96k "${f%.wav}.mp3"; done
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
