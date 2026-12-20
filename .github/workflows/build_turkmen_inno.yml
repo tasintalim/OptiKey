@@ -28,12 +28,15 @@ jobs:
 
       # The runner images no longer ship the .NET Framework 4.6 targeting pack,
       # so take the reference assemblies from NuGet instead.
-      - name: Get .NET Framework 4.6 reference assemblies
+      - name: Get .NET Framework 4.6 and 4.8 reference assemblies
         shell: pwsh
         run: |
           nuget install Microsoft.NETFramework.ReferenceAssemblies.net46 -Version 1.0.3 -OutputDirectory "$env:RUNNER_TEMP\refasm" -NonInteractive
           $root = Join-Path $env:RUNNER_TEMP 'refasm\Microsoft.NETFramework.ReferenceAssemblies.net46.1.0.3\build'
           if (-not (Test-Path "$root\.NETFramework\v4.6")) { throw "Reference assemblies not found in $root" }
+          # One helper project (InstallerTranslations) targets 4.8, so put 4.8 under the same root
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net48 -Version 1.0.3 -OutputDirectory "$env:RUNNER_TEMP\refasm" -NonInteractive
+          Copy-Item -Recurse (Join-Path $env:RUNNER_TEMP 'refasm\Microsoft.NETFramework.ReferenceAssemblies.net48.1.0.3\build\.NETFramework\v4.8') "$root\.NETFramework\"
           "REFASM_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Build applications
