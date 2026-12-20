@@ -1,0 +1,14 @@
+MMS-TTS | CER 5% | Salam! Meniň adym Aman. | heard: salam meniň adym amam
+MMS-TTS | CER 0% | Men suw içmek isleýärin. | heard: men suw içmek isleýärin
+MMS-TTS | CER 0% | Maňa kömek ediň, haýyş edýärin. | heard: maňa kömek ediň haýyş edýärin
+MMS-TTS | CER 0% | Bu gün howa gaty gowy, köçä çykalyň. | heard: bu gün howa gaty gowy köçä çykalyň
+MMS-TTS | CER 4% | Agyrym bar, lukmany çagyryň. | heard: agyrym bar plukmany çagyryň
+MMS-TTS | CER 12% | Sag boluň, ertir görüşeris. | heard: saw boluň ertiri görşeris
+== MMS-TTS: average CER 3%
+eSpeak NG | CER 43% | Salam! Meniň adym Aman. | heard: salambeliýajmama
+eSpeak NG | CER 30% | Men suw içmek isleýärin. | heard: mensuhimekiseýäbin
+eSpeak NG | CER 38% | Maňa kömek ediň, haýyş edýärin. | heard: maňakobekediň haýo şenäbiň
+eSpeak NG | CER 56% | Bu gün howa gaty gowy, köçä çykalyň. | heard: zbu ňn hozrt job keçe çukbnn
+eSpeak NG | CER 54% | Agyrym bar, lukmany çagyryň. | heard: habryn mar ormdu çbyryn
+eSpeak NG | CER 60% | Sag boluň, ertir görüşeris. | heard: esal gwolun edinor e şebiz
+== eSpeak NG: average CER 47%
