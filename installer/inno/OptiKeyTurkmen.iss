@@ -1,4 +1,4 @@
-; Inno Setup script for OptiKey builds with Turkmen language support.
+﻿; Inno Setup script for OptiKey builds with Turkmen language support.
 ; Build:  ISCC.exe /DVariant=Chat installer\inno\OptiKeyTurkmen.iss
 ; Variant is one of: Chat, Pro, Mouse, Symbol. Binaries are taken from the Release x64 output.
 
@@ -35,6 +35,7 @@ UninstallDisplayIcon={app}\{#ExeName}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "turkmen"; MessagesFile: "compiler:Default.isl,Turkmen.isl"
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 

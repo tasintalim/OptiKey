@@ -39,6 +39,20 @@ jobs:
           Copy-Item -Recurse (Join-Path $env:RUNNER_TEMP 'refasm\Microsoft.NETFramework.ReferenceAssemblies.net48.1.0.3\build\.NETFramework\v4.8') "$root\.NETFramework\"
           "REFASM_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # OptiKey's release manifest asks for uiAccess="true". Windows only starts such
+      # an exe if it is Authenticode-signed and installed in a secure folder; these
+      # test builds are unsigned, so turn uiAccess off for them (otherwise Windows shows
+      # "A referral was returned from the server" and the app does not start).
+      - name: Disable uiAccess for unsigned test build
+        shell: pwsh
+        run: |
+          $m = 'src\JuliusSweetland.OptiKey.Core\app.release.manifest'
+          $text = Get-Content $m -Raw
+          $new = $text -replace 'level="asInvoker" uiAccess="true"', 'level="asInvoker" uiAccess="false"'
+          if ($new -eq $text) { throw "uiAccess=true not found in $m" }
+          Set-Content -Path $m -Value $new -Encoding utf8
+          Select-String -Path $m -Pattern 'uiAccess' | ForEach-Object { Write-Host $_.Line.Trim() }
+
       - name: Build applications
         shell: pwsh
         run: |
@@ -78,6 +92,15 @@ jobs:
           name: OptiKey-Turkmen-Setup
           path: installer/SetupFiles/*Turkmen-Setup.exe
 
+      - name: Remove previous test release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete turkmen-latest --cleanup-tag --yes --repo "${{ github.repository }}"
+          if ($LASTEXITCODE -ne 0) { Write-Host "No previous release to remove" }
+          $global:LASTEXITCODE = 0
+
       - name: Publish pre-release
         uses: softprops/action-gh-release@v2
         with:
@@ -88,3 +111,5 @@ jobs:
           body: |
             Test build of OptiKey with Turkmen language (keyboard, UI, word list).
             Not an official OptiKey release. Unsigned: Windows SmartScreen may warn on first run.
+            uiAccess is turned off in these builds (needed for unsigned apps), so the keyboard
+            cannot type into or stay above windows that run as administrator.
