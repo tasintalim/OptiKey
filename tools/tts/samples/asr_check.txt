@@ -12,10 +12,10 @@ eSpeak NG | CER 56% | Bu gün howa gaty gowy, köçä çykalyň. | heard: zbu ň
 eSpeak NG | CER 54% | Agyrym bar, lukmany çagyryň. | heard: habryn mar ormdu çbyryn
 eSpeak NG | CER 60% | Sag boluň, ertir görüşeris. | heard: esal gwolun edinor e şebiz
 == eSpeak NG: average CER 47%
-ONNX server | CER 10% | Salam! Meniň adym Aman. | heard: salar meniň adym amam
-ONNX server | CER 4% | Men suw içmek isleýärin. | heard: men suw giçmek isleýärin
+ONNX server | CER 5% | Salam! Meniň adym Aman. | heard: salan meniň adym aman
+ONNX server | CER 4% | Men suw içmek isleýärin. | heard: men suw içmez isleýärin
 ONNX server | CER 0% | Maňa kömek ediň, haýyş edýärin. | heard: maňa kömek ediň haýyş edýärin
-ONNX server | CER 9% | Bu gün howa gaty gowy, köçä çykalyň. | heard: bu gün howa gatyp oňy köçä çykalyň
-ONNX server | CER 4% | Agyrym bar, lukmany çagyryň. | heard: agyrym bark lukmany çagyryň
-ONNX server | CER 0% | Sag boluň, ertir görüşeris. | heard: sag boluň ertir görüşeris
-== ONNX server: average CER 4%
+ONNX server | CER 12% | Bu gün howa gaty gowy, köçä çykalyň. | heard: bu gün howa gaty bolup köçä çykalyň
+ONNX server | CER 8% | Agyrym bar, lukmany çagyryň. | heard: agyrym baryk lukmany çagyryň
+ONNX server | CER 4% | Sag boluň, ertir görüşeris. | heard: saw boluň ertir görüşeris
+== ONNX server: average CER 5%
