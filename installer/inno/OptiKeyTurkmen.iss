@@ -80,70 +80,103 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ExeName}"; Tasks: desktopic
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// Writes default settings into Optikey<Variant>.exe.config, the same way the official
-// installer does: values there apply until the user changes them in the program.
-procedure SetConfigSetting(Doc, SettingsNode: Variant; Name, Value: String);
-var
-  Children, Child, Setting, ValueNode: Variant;
-  I: Integer;
+// Writes default settings into Optikey<Variant>.exe.config: values there apply until the
+// user changes them in the program. The file is plain text that Setup has just copied, so
+// the lines are inserted as text right after the settings section's opening tag. (An earlier
+// build used the MSXML DOM here, and .NET then refused the file with "Unrecognized element
+// 'setting'", so OptiKey closed right after its splash screen.)
+const
+  BeginMark = '<!-- Turkmen setup: begin -->';
+  EndMark = '<!-- Turkmen setup: end -->';
+
+function XmlEscape(S: String): String;
 begin
-  // Remove any existing <setting name="Name">
-  Children := SettingsNode.childNodes;
-  for I := Children.length - 1 downto 0 do
-  begin
-    Child := Children.item(I);
-    if (Child.nodeType = 1) and (Child.nodeName = 'setting') then
-      if Child.getAttribute('name') = Name then
-        SettingsNode.removeChild(Child);
-  end;
-  Setting := Doc.createElement('setting');
-  Setting.setAttribute('name', Name);
-  Setting.setAttribute('serializeAs', 'String');
-  ValueNode := Doc.createElement('value');
-  ValueNode.text := Value;
-  Setting.appendChild(ValueNode);
-  SettingsNode.appendChild(Setting);
+  Result := S;
+  StringChangeEx(Result, '&', '&amp;', True);
+  StringChangeEx(Result, '<', '&lt;', True);
+  StringChangeEx(Result, '>', '&gt;', True);
+end;
+
+procedure AddSetting(var Lines: TArrayOfString; Name, Value: String);
+var
+  N: Integer;
+begin
+  N := GetArrayLength(Lines);
+  SetArrayLength(Lines, N + 3);
+  Lines[N] := '        <setting name="' + Name + '" serializeAs="String">';
+  Lines[N + 1] := '          <value>' + XmlEscape(Value) + '</value>';
+  Lines[N + 2] := '        </setting>';
 end;
 
 procedure ApplySettings(Language, Voice: Boolean);
 var
-  Doc, Nodes, SettingsNode: Variant;
-  ConfigPath: String;
+  ConfigPath, OpenTag: String;
+  OldLines, NewLines, Added: TArrayOfString;
+  I, J, N: Integer;
+  Skipping, Inserted: Boolean;
 begin
   ConfigPath := ExpandConstant('{app}\{#ExeName}.config');
-  try
-    Doc := CreateOleObject('Msxml2.DOMDocument.6.0');
-    Doc.async := False;
-    Doc.preserveWhiteSpace := True;
-    if not Doc.load(ConfigPath) then
-    begin
-      Log('Could not load ' + ConfigPath);
-      Exit;
-    end;
-    Nodes := Doc.getElementsByTagName('JuliusSweetland.OptiKey.{#Variant}.Properties.Settings');
-    if Nodes.length = 0 then
-    begin
-      Log('Settings section not found in ' + ConfigPath);
-      Exit;
-    end;
-    SettingsNode := Nodes.item(0);
-    if Language then
-    begin
-      SetConfigSetting(Doc, SettingsNode, 'KeyboardAndDictionaryLanguage', 'TurkmenTurkmenistan');
-      SetConfigSetting(Doc, SettingsNode, 'UiLanguage', 'TurkmenTurkmenistan');
-    end;
-    if Voice then
-    begin
-      // OptiKey starts ...\bin\marytts-server.bat and talks to it like a MaryTTS server
-      SetConfigSetting(Doc, SettingsNode, 'MaryTTSEnabled', 'True');
-      SetConfigSetting(Doc, SettingsNode, 'MaryTTSLocation', ExpandConstant('{app}\TurkmenVoice\bin\marytts-server.bat'));
-      SetConfigSetting(Doc, SettingsNode, 'MaryTTSVoice', 'mms-tuk tk_TM female vits');
-    end;
-    Doc.save(ConfigPath);
-    Log('Settings written to ' + ConfigPath);
-  except
-    Log('Could not write settings: ' + GetExceptionMessage);
+  OpenTag := '<JuliusSweetland.OptiKey.{#Variant}.Properties.Settings>';
+  if not LoadStringsFromFile(ConfigPath, OldLines) then
+  begin
+    Log('Could not read ' + ConfigPath);
+    Exit;
   end;
+
+  // Do not carry a byte order mark into the text, Save adds its own
+  if (GetArrayLength(OldLines) > 0) and (Length(OldLines[0]) > 0) and (OldLines[0][1] = #$FEFF) then
+    Delete(OldLines[0], 1, 1);
+
+  SetArrayLength(Added, 0);
+  if Language then
+  begin
+    AddSetting(Added, 'KeyboardAndDictionaryLanguage', 'TurkmenTurkmenistan');
+    AddSetting(Added, 'UiLanguage', 'TurkmenTurkmenistan');
+  end;
+  if Voice then
+  begin
+    // OptiKey starts ...\bin\marytts-server.bat and talks to it like a MaryTTS server
+    AddSetting(Added, 'MaryTTSEnabled', 'True');
+    AddSetting(Added, 'MaryTTSLocation', ExpandConstant('{app}\TurkmenVoice\bin\marytts-server.bat'));
+    AddSetting(Added, 'MaryTTSVoice', 'mms-tuk tk_TM female vits');
+  end;
+
+  SetArrayLength(NewLines, 0);
+  Skipping := False;
+  Inserted := False;
+  for I := 0 to GetArrayLength(OldLines) - 1 do
+  begin
+    // Drop anything an earlier run of this Setup inserted
+    if Pos(BeginMark, OldLines[I]) > 0 then Skipping := True;
+    if Skipping then
+    begin
+      if Pos(EndMark, OldLines[I]) > 0 then Skipping := False;
+      Continue;
+    end;
+    N := GetArrayLength(NewLines);
+    SetArrayLength(NewLines, N + 1);
+    NewLines[N] := OldLines[I];
+    if (not Inserted) and (Pos(OpenTag, OldLines[I]) > 0) then
+    begin
+      N := GetArrayLength(NewLines);
+      SetArrayLength(NewLines, N + GetArrayLength(Added) + 2);
+      NewLines[N] := '        ' + BeginMark;
+      for J := 0 to GetArrayLength(Added) - 1 do
+        NewLines[N + 1 + J] := Added[J];
+      NewLines[N + 1 + GetArrayLength(Added)] := '        ' + EndMark;
+      Inserted := True;
+    end;
+  end;
+
+  if not Inserted then
+  begin
+    Log('Settings section not found in ' + ConfigPath);
+    Exit;
+  end;
+  if SaveStringsToUTF8File(ConfigPath, NewLines, False) then
+    Log('Settings written to ' + ConfigPath)
+  else
+    Log('Could not write ' + ConfigPath);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

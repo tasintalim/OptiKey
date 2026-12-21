@@ -164,6 +164,9 @@ jobs:
           $exe = "$env:ProgramFiles\OptiKey\OptiKey Chat\OptikeyChat.exe"
           if (-not (Test-Path $exe)) { throw "Not installed at $exe" }
 
+          Write-Host "---- installed OptikeyChat.exe.config ----"
+          Get-Content "$exe.config"
+          Write-Host "------------------------------------------"
           # Read the installed exe.config with .NET Framework's own configuration code, as OptiKey does
           powershell.exe -NoProfile -Command {
             param($exe)
