@@ -186,10 +186,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Installed exe.config cannot be read by .NET" }
 
           $logDir = "$env:APPDATA\OptiKey\OptiKey\Logs"
-          function Start-Chat($seconds) {
+          function Start-Chat($seconds, [switch]$TestVoice) {
             Remove-Item "$logDir\OptiKeyChat.log*" -ErrorAction SilentlyContinue
             $app = Start-Process $exe -PassThru
             Start-Sleep $seconds
+            if ($TestVoice) {
+              # The voice server that OptiKey itself started: ask it exactly as OptiKey's SESLE key does
+              $u = "http://localhost:59125/process?INPUT_TYPE=TEXT&AUDIO=WAVE_FILE&LOCALE=tk_TM&VOICE=mms-tuk&INPUT_TEXT=Salam, men gowy&OUTPUT_TYPE=REALISED_DURATIONS&effect_Rate_selected=on&effect_Rate_parameters=durScale:1,5;&effect_Volume_selected=on&effect_Volume_parameters=amount:1,0;"
+              try {
+                $wc = New-Object System.Net.WebClient
+                $d = $wc.DownloadString($u)
+                $wav = $wc.DownloadData($u.Replace('REALISED_DURATIONS', 'AUDIO'))
+                Write-Host "Voice started by OptiKey answered: durations '$($d -replace "`n", ' | ')', WAV $($wav.Length) bytes"
+                if ($wav.Length -lt 20000) { throw "WAV too small" }
+              } catch { Write-Host "VOICE FAILED: $_"; $script:voiceFailed = $true }
+            }
             $log = if (Test-Path "$logDir\OptiKeyChat.log") { Get-Content "$logDir\OptiKeyChat.log" -Raw } else { '' }
             # Close politely first, so OptiKey saves its user.config, then make sure everything is gone
             if (-not $app.HasExited) { [void]$app.CloseMainWindow(); Start-Sleep 8 }
@@ -199,8 +210,12 @@ jobs:
           }
 
           # 1) Clean start
-          $log = Start-Chat 45
-          ($log -split "`n" | Select-String 'STARTING UP|Boot strapping|MaryTTS|UnhandledException|ERROR' | Select-Object -First 15) | ForEach-Object { $_.Line }
+          $log = Start-Chat 45 -TestVoice
+          ($log -split "`n" | Select-String 'STARTING UP|Boot strapping|MaryTTS|UiLanguage:|KeyboardAndDictionaryLanguage:|UnhandledException|ERROR' | Select-Object -First 20) | ForEach-Object { $_.Line }
+          if ($script:voiceFailed) { throw "The Turkmen voice started by OptiKey did not answer" }
+          if ($log -notmatch 'UiLanguage: TurkmenTurkmenistan') { throw "Chat did not start with the Turkmen interface" }
+          if ($log -notmatch 'KeyboardAndDictionaryLanguage: TurkmenTurkmenistan') { throw "Chat did not start with the Turkmen keyboard" }
+          if ($log -notmatch 'Started MaryTTS') { throw "Chat did not start the Turkmen voice" }
           if ($log -notmatch 'Boot strapping the services and UI') { $log; throw "OptiKey Chat did not get past start-up" }
           if ($log -match 'UnhandledException') { $log; throw "OptiKey Chat hit an unhandled exception on start" }
 
