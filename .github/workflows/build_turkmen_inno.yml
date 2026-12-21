@@ -151,6 +151,58 @@ jobs:
           }
           Get-ChildItem installer\SetupFiles\*Turkmen-Setup.exe | ForEach-Object { Write-Host ("{0}  {1:N0} KB" -f $_.Name, ($_.Length/1KB)) }
 
+      - name: Install and start OptiKey Chat (smoke test)
+        shell: pwsh
+        run: |
+          $setup = Resolve-Path installer\SetupFiles\OptiKeyChat-Turkmen-Setup.exe
+          # Install twice, like a user installing a new build over an old one
+          foreach ($n in 1, 2) {
+            $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS="setturkmen,turkmenvoice"',"/LOG=install$n.log" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content "install$n.log" -Tail 30; throw "Install $n failed ($($p.ExitCode))" }
+          }
+          Select-String -Path install2.log -Pattern 'Settings written|Could not|not found' | ForEach-Object { $_.Line }
+          $exe = "$env:ProgramFiles\OptiKey\OptiKey Chat\OptikeyChat.exe"
+          if (-not (Test-Path $exe)) { throw "Not installed at $exe" }
+
+          # Read the installed exe.config with .NET Framework's own configuration code, as OptiKey does
+          powershell.exe -NoProfile -Command {
+            param($exe)
+            Add-Type -AssemblyName System.Configuration
+            $cfg = [System.Configuration.ConfigurationManager]::OpenExeConfiguration($exe)
+            $sec = $cfg.GetSection('userSettings/JuliusSweetland.OptiKey.Chat.Properties.Settings')
+            foreach ($s in $sec.Settings) { "  {0} = {1}" -f $s.Name, $s.Value.ValueXml.InnerText }
+          } -args $exe
+          if ($LASTEXITCODE -ne 0) { throw "Installed exe.config cannot be read by .NET" }
+
+          $logDir = "$env:APPDATA\OptiKey\OptiKey\Logs"
+          function Start-Chat($seconds) {
+            Remove-Item "$logDir\OptiKeyChat.log*" -ErrorAction SilentlyContinue
+            $app = Start-Process $exe -PassThru
+            Start-Sleep $seconds
+            $log = if (Test-Path "$logDir\OptiKeyChat.log") { Get-Content "$logDir\OptiKeyChat.log" -Raw } else { '' }
+            # Close politely first, so OptiKey saves its user.config, then make sure everything is gone
+            if (-not $app.HasExited) { [void]$app.CloseMainWindow(); Start-Sleep 8 }
+            Get-Process OptikeyChat, turkmen-voice-server -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 3
+            return $log
+          }
+
+          # 1) Clean start
+          $log = Start-Chat 45
+          ($log -split "`n" | Select-String 'STARTING UP|Boot strapping|MaryTTS|UnhandledException|ERROR' | Select-Object -First 15) | ForEach-Object { $_.Line }
+          if ($log -notmatch 'Boot strapping the services and UI') { $log; throw "OptiKey Chat did not get past start-up" }
+          if ($log -match 'UnhandledException') { $log; throw "OptiKey Chat hit an unhandled exception on start" }
+
+          # 2) Start with a broken user.config: OptiKey must show its dialog, not crash
+          $cfgFile = Get-ChildItem "$env:LOCALAPPDATA\Optikey" -Recurse -Filter user.config -ErrorAction SilentlyContinue | Where-Object FullName -like '*OptikeyChat.exe*' | Select-Object -First 1
+          if ($cfgFile) {
+            Set-Content $cfgFile.FullName '<?xml version="1.0" encoding="utf-8"?><configuration><userSettings><JuliusSweetland.OptiKey.Chat.Properties.Settings><setting name="UiLanguage" serializeAs="String"><value>TurkmenTurkmenistan</value></setting><setting name="UiLanguage" serializeAs="String"><value>TurkmenTurkmenistan</value></setting></JuliusSweetland.OptiKey.Chat.Properties.Settings></userSettings></configuration>'
+            $log = Start-Chat 20
+            ($log -split "`n" | Select-String 'corrupt|UnhandledException|not in a user.config' | Select-Object -First 5) | ForEach-Object { $_.Line }
+            if ($log -match 'UnhandledException') { $log; throw "Broken user.config still crashes OptiKey Chat" }
+            Remove-Item $cfgFile.Directory.FullName -Recurse -Force
+          } else { Write-Host "No user.config was written on the first start; skipping the broken-settings check" }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
