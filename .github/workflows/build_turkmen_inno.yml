@@ -155,11 +155,19 @@ jobs:
         shell: pwsh
         run: |
           $setup = Resolve-Path installer\SetupFiles\OptiKeyChat-Turkmen-Setup.exe
-          # Install twice, like a user installing a new build over an old one
+          # Install twice, like a user installing a new build over an old one. Before the second
+          # install, break the program's config the way the 20-21 Dec test builds did, to check
+          # that installing over such a build repairs it with no manual steps.
+          $cfgPath = "$env:ProgramFiles\OptiKey\OptiKey Chat\OptikeyChat.exe.config"
           foreach ($n in 1, 2) {
+            if ($n -eq 2) {
+              (Get-Content $cfgPath -Raw).Replace('<JuliusSweetland.OptiKey.Chat.Properties.Settings>', '<JuliusSweetland.OptiKey.Chat.Properties.Settings><settingX name="UiLanguage" serializeAs="String"><value>x</value></settingX>') | Set-Content $cfgPath
+              Write-Host "Config broken on purpose before install 2"
+            }
             $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS="setturkmen,turkmenvoice"',"/LOG=install$n.log" -Wait -PassThru
             if ($p.ExitCode -ne 0) { Get-Content "install$n.log" -Tail 30; throw "Install $n failed ($($p.ExitCode))" }
           }
+          if ((Get-Content $cfgPath -Raw) -match 'settingX') { throw "Installing over a broken build did not replace its config" }
           Select-String -Path install2.log -Pattern 'Settings written|Could not|not found' | ForEach-Object { $_.Line }
           $exe = "$env:ProgramFiles\OptiKey\OptiKey Chat\OptikeyChat.exe"
           if (-not (Test-Path $exe)) { throw "Not installed at $exe" }
