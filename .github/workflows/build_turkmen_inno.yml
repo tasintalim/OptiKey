@@ -110,6 +110,28 @@ jobs:
           Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:59125/process?INPUT_TYPE=TEXT&AUDIO=WAVE_FILE&LOCALE=tk_TM&VOICE=mms-tuk&INPUT_TEXT=$text&OUTPUT_TYPE=AUDIO&effect_Rate_selected=on&effect_Rate_parameters=durScale:1.5;" -OutFile voice_test.wav
           $size = (Get-Item voice_test.wav).Length
           Write-Host "voice_test.wav: $size bytes"
+          # Do what OptiKey does: same URL shape (text not escaped, rate with a comma as on a
+          # Turkmen/Russian PC), ask for REALISED_DURATIONS, parse the last line's first number
+          # in several cultures, then let System.Media.SoundPlayer load the WAV from the URL.
+          $optikeyUrl = "http://localhost:59125/process?INPUT_TYPE=TEXT&AUDIO=WAVE_FILE&LOCALE=tk_TM&VOICE=mms-tuk&INPUT_TEXT=Pir ýagşy, şü gün näme işleýärsiň?&OUTPUT_TYPE=AUDIO&effect_Rate_selected=on&effect_Rate_parameters=durScale:1,5;&effect_Volume_selected=on&effect_Volume_parameters=amount:1,0;"
+          $durUrl = $optikeyUrl.Replace("OUTPUT_TYPE=AUDIO", "OUTPUT_TYPE=REALISED_DURATIONS")
+          $wc = New-Object System.Net.WebClient
+          $wc.Encoding = [System.Text.Encoding]::UTF8
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $durText = $wc.DownloadString($durUrl)
+          Write-Host "REALISED_DURATIONS ($($sw.ElapsedMilliseconds) ms): $($durText -replace "`n", ' | ')"
+          $lines = $durText.Split("`n")
+          $token = $lines[$lines.Count - 2].Split(' ')[0]
+          foreach ($c in @('tk-TM', 'ru-RU', 'tr-TR', 'en-GB', '')) {
+            $ms = [int](1000 * [Convert]::ToSingle($token, [Globalization.CultureInfo]::GetCultureInfo($c)))
+            Write-Host "Parsed in culture '$c': $ms ms"
+            if ($ms -lt 500 -or $ms -gt 20000) { throw "Bad duration $ms in culture '$c'" }
+          }
+          # Windows PowerShell runs on .NET Framework, like OptiKey, so its SoundPlayer is the same one.
+          $sw.Restart()
+          powershell.exe -NoProfile -Command { param($u) $pl = New-Object System.Media.SoundPlayer; $pl.SoundLocation = $u; $pl.Load(); "SoundPlayer loaded the WAV" } -args $optikeyUrl
+          if ($LASTEXITCODE -ne 0) { throw "SoundPlayer could not load the WAV" }
+          Write-Host "SoundPlayer load took $($sw.ElapsedMilliseconds) ms (cached, so this should be fast)"
           Stop-Process -Id $p.Id -Force
           if ($size -lt 20000) { throw "Voice output too small" }
 

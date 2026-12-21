@@ -10,6 +10,25 @@ base = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.p
 model_dir = os.path.join(base, "model")
 tts = TurkmenTTS(model_dir)
 lock = threading.Lock()
+# OptiKey asks twice for each phrase: first OUTPUT_TYPE=REALISED_DURATIONS (to learn how
+# long the sound is), then OUTPUT_TYPE=AUDIO. Keep the last result so it is made only once.
+cache = {"key": None, "audio": None}
+
+def synth_cached(text, speed):
+    with lock:
+        key = (text, round(speed, 3))
+        if cache["key"] != key:
+            cache["audio"] = tts.synthesize(text, speed)
+            cache["key"] = key
+        return cache["audio"]
+
+def durations_text(seconds):
+    # MaryTTS REALISED_DURATIONS: "#" line, then "<end time> 125 <phone>" lines.
+    # OptiKey reads the first number of the last line with Convert.ToSingle in the
+    # PC's own culture, where the decimal mark may be a comma. Milliseconds with an
+    # exponent ("1234E-3") parse the same way in every culture.
+    ms = max(1, int(round(seconds * 1000)))
+    return "#\n%dE-3 125 _\n" % ms
 
 def to_wav(audio, sr, volume=1.0):
     pcm = np.clip(audio * volume, -1.0, 1.0)
@@ -45,8 +64,11 @@ class Handler(BaseHTTPRequestHandler):
             dur = param(qs, "effect_Rate_parameters", "durScale", 1.0)   # OptiKey: 0.1 .. 3.0, 1.5 = normal
             vol = param(qs, "effect_Volume_parameters", "amount", 1.0)
             speed = max(0.5, min(2.0, 1.5 / dur if dur > 0 else 1.0))
-            with lock:
-                audio = tts.synthesize(text, speed)
+            audio = synth_cached(text, speed)
+            out = qs.get("OUTPUT_TYPE", ["AUDIO"])[0].upper()
+            if out == "REALISED_DURATIONS":
+                body = durations_text(len(audio) / float(tts.sr)).encode("ascii")
+                return self.send(200, body, "text/plain; charset=UTF-8")
             return self.send(200, to_wav(audio, tts.sr, vol), "audio/x-wav")
         self.send(404, b"not found", "text/plain")
 
