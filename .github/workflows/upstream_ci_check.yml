@@ -43,7 +43,12 @@ jobs:
         run: |
           $d = Resolve-Path "src\JuliusSweetland.OptiKey.Chat\bin\x64\Release"
           $cfg = "$d\OptikeyChat.exe.config"
-          (Get-Content $cfg -Raw).Replace('<JuliusSweetland.OptiKey.Chat.Properties.Settings>', '<JuliusSweetland.OptiKey.Chat.Properties.Settings><setting name="UiLanguage" serializeAs="String"><value>TurkmenTurkmenistan</value></setting><setting name="KeyboardAndDictionaryLanguage" serializeAs="String"><value>TurkmenTurkmenistan</value></setting>') | Set-Content $cfg
+          # Same layout as the fork's installer writes (one element per line); .NET refused the one-line form
+          $nl = "`r`n"
+          $ins = '<JuliusSweetland.OptiKey.Chat.Properties.Settings>' + $nl +
+            '        <setting name="UiLanguage" serializeAs="String">' + $nl + '          <value>TurkmenTurkmenistan</value>' + $nl + '        </setting>' + $nl +
+            '        <setting name="KeyboardAndDictionaryLanguage" serializeAs="String">' + $nl + '          <value>TurkmenTurkmenistan</value>' + $nl + '        </setting>'
+          (Get-Content $cfg -Raw).Replace('<JuliusSweetland.OptiKey.Chat.Properties.Settings>', $ins) | Set-Content $cfg
           $log = "$env:APPDATA\OptiKey\OptiKey\Logs\OptiKeyChat.log"
           $p = Start-Process "$d\OptikeyChat.exe" -PassThru
           Start-Sleep 45
