@@ -20,6 +20,11 @@ jobs:
           $root = "$env:RUNNER_TEMP\refasm\Microsoft.NETFramework.ReferenceAssemblies.net46.1.0.3\build"
           Copy-Item -Recurse "$env:RUNNER_TEMP\refasm48\Microsoft.NETFramework.ReferenceAssemblies.net48.1.0.3\build\.NETFramework\v4.8" "$root\.NETFramework\v4.8"
           "REFASM_ROOT=$root" >> $env:GITHUB_ENV
+      - name: Turn off uiAccess for this unsigned test build only (CI step, the branch is unchanged)
+        shell: pwsh
+        run: |
+          $m = 'src\JuliusSweetland.OptiKey.Core\app.release.manifest'
+          (Get-Content $m -Raw).Replace('uiAccess="true"', 'uiAccess="false"') | Set-Content $m
       - name: Build all applications (same command as build_unsigned.yml)
         run: msbuild OptiKeyDeployment.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:TargetFrameworkRootPath=${{ env.REFASM_ROOT }}\
       - name: Check Turkmen files in every app
