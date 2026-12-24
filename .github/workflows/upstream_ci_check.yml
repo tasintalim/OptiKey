@@ -50,5 +50,5 @@ jobs:
           $text = Get-Content $log -Raw
           Get-Process OptikeyChat -ErrorAction SilentlyContinue | Stop-Process -Force
           ($text -split "`n" | Select-String 'STARTING UP|UiLanguage:|KeyboardAndDictionaryLanguage:|Boot strapping|UnhandledException|Turkmen' | Select-Object -First 15) | ForEach-Object { $_.Line }
-          if ($text -notmatch 'Boot strapping the services and UI') { throw "Chat did not start" }
+          if ($text -notmatch 'Boot strapping the services and UI') { Write-Host "---- log ----"; $text; Write-Host "---- config ----"; Get-Content $cfg; throw "Chat did not start" }
           if ($text -match 'UnhandledException') { $text; throw "Unhandled exception" }
