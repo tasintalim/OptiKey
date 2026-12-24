@@ -1,0 +1,49 @@
+name: Check branches for upstream PRs (build only)
+on:
+  push:
+    branches: [upstream-ci-check]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: NuGet restore
+        shell: pwsh
+        run: nuget restore .\OptiKeyDeployment.sln -NonInteractive
+      - uses: microsoft/setup-msbuild@v2
+      - name: .NET Framework 4.6 / 4.8 reference assemblies (not installed on the runner)
+        shell: pwsh
+        run: |
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net46 -Version 1.0.3 -OutputDirectory $env:RUNNER_TEMP\refasm
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net48 -Version 1.0.3 -OutputDirectory $env:RUNNER_TEMP\refasm48
+          $root = "$env:RUNNER_TEMP\refasm\Microsoft.NETFramework.ReferenceAssemblies.net46.1.0.3\build"
+          Copy-Item -Recurse "$env:RUNNER_TEMP\refasm48\Microsoft.NETFramework.ReferenceAssemblies.net48.1.0.3\build\.NETFramework\v4.8" "$root\.NETFramework\v4.8"
+          "REFASM_ROOT=$root" >> $env:GITHUB_ENV
+      - name: Build all applications (same command as build_unsigned.yml)
+        run: msbuild OptiKeyDeployment.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:TargetFrameworkRootPath=${{ env.REFASM_ROOT }}\
+      - name: Check Turkmen files in every app
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($v in 'Pro','Chat','Mouse','Symbol') {
+            $d = "src\JuliusSweetland.OptiKey.$v\bin\x64\Release"
+            foreach ($f in "Optikey$v.exe", 'Dictionaries\TurkmenTurkmenistan.dic', 'tk-TM\OptiKey.resources.dll') {
+              if (Test-Path "$d\$f") { Write-Host "[OK]   $v $f" } else { Write-Host "[MISS] $v $f"; $bad++ }
+            }
+          }
+          if ($bad) { throw "$bad file(s) missing" }
+      - name: Start OptiKey Chat in Turkmen
+        shell: pwsh
+        run: |
+          $d = Resolve-Path "src\JuliusSweetland.OptiKey.Chat\bin\x64\Release"
+          $cfg = "$d\OptikeyChat.exe.config"
+          (Get-Content $cfg -Raw).Replace('<JuliusSweetland.OptiKey.Chat.Properties.Settings>', '<JuliusSweetland.OptiKey.Chat.Properties.Settings><setting name="UiLanguage" serializeAs="String"><value>TurkmenTurkmenistan</value></setting><setting name="KeyboardAndDictionaryLanguage" serializeAs="String"><value>TurkmenTurkmenistan</value></setting>') | Set-Content $cfg
+          $log = "$env:APPDATA\OptiKey\OptiKey\Logs\OptiKeyChat.log"
+          $p = Start-Process "$d\OptikeyChat.exe" -PassThru
+          Start-Sleep 45
+          $text = Get-Content $log -Raw
+          Get-Process OptikeyChat -ErrorAction SilentlyContinue | Stop-Process -Force
+          ($text -split "`n" | Select-String 'STARTING UP|UiLanguage:|KeyboardAndDictionaryLanguage:|Boot strapping|UnhandledException|Turkmen' | Select-Object -First 15) | ForEach-Object { $_.Line }
+          if ($text -notmatch 'Boot strapping the services and UI') { throw "Chat did not start" }
+          if ($text -match 'UnhandledException') { $text; throw "Unhandled exception" }
